@@ -94,8 +94,13 @@ func (a *Adapter) SetBirthDate(ctx context.Context, credential account.Credentia
 		statsig:     true,
 	})
 	var upstreamErr *webAccountSettingError
-	if errors.As(err, &upstreamErr) && upstreamErr.birthDateAlreadySet {
-		return provider.ErrBirthDateAlreadySet
+	if errors.As(err, &upstreamErr) {
+		if upstreamErr.birthDateAlreadySet {
+			return provider.ErrBirthDateAlreadySet
+		}
+		if upstreamErr.status == http.StatusServiceUnavailable || upstreamErr.status == http.StatusNotFound {
+			return fmt.Errorf("%w: %w", provider.ErrBirthDateEndpointUnavailable, upstreamErr)
+		}
 	}
 	return err
 }

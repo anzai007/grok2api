@@ -1,0 +1,110 @@
+# virt-13-141 生产配置模板（复制为同目录 config.yaml 并执行 chmod 600 config.yaml）
+# 严禁提交真实 config.yaml 到 Git 仓库。
+
+server:
+  # Docker 启动参数会覆盖为 0.0.0.0:8000；宿主机端口已在 Compose 中限制为 127.0.0.1:8000。
+  listen: "127.0.0.1:8000"
+  maxBodyBytes: 33554432
+  # 仅信任宿主机 Caddy 本地反代。
+  trustedProxies:
+    - "127.0.0.1"
+  readTimeout: 15m
+  requestTimeout: 2h
+  # 生产环境保持关闭。
+  swaggerEnabled: false
+
+auth:
+  accessTokenTTL: 15m
+  refreshTokenTTL: 720h
+  # 通过 SSH 隧道（http://127.0.0.1:18000）访问后台时保持 false；
+  # 若启用了独立 HTTPS 管理域名（Caddy），请改为 true。
+  secureCookies: false
+
+secrets:
+  # [必须替换] openssl rand -hex 32
+  jwtSecret: "replace-with-at-least-32-characters"
+  # [必须替换] openssl rand -base64 32
+  # 写入账号后必须长期保留并备份，切勿更换。
+  credentialEncryptionKey: "replace-with-base64-key"
+
+bootstrapAdmin:
+  username: "admin"
+  # [必须替换] 首次登录修改密码后，请删除整个 bootstrapAdmin 配置段。
+  password: "replace-with-a-strong-password"
+
+frontend:
+  staticPath: "./frontend/dist"
+
+database:
+  driver: sqlite
+  sqlite:
+    path: "./data/backend.db"
+
+runtimeStore:
+  driver: memory
+
+deployment:
+  replicas: 1
+  instanceID: ""
+  clusterID: "grok2api-prod"
+  sharedMedia: false
+
+media:
+  driver: local
+  local:
+    path: "./data/media"
+
+routing:
+  reasoningReplayEnabled: true
+  reasoningReplayTTL: 1h
+  reasoningReplayMaxEntries: 10240
+  accountIsolatedConnections: false
+  segmentedSelectorEnabled: true
+  segmentedSelectorMinCandidates: 3000
+  segmentedSelectorWindowSize: 64
+  autoAssignMaxNodeShare: 0
+  autoAssignMaxMigrationShare: 0
+
+audit:
+  bufferSize: 16384
+  batchSize: 256
+  flushInterval: 250ms
+  commitDelay: 5ms
+  retentionDays: 7
+  ledgerMode: enforce
+  ledgerFailureThreshold: 1
+  ledgerUnhealthyGrace: 10s
+  ledgerQueueHighWatermarkPercent: 90
+
+qualityGuard:
+  enabled: false
+  model: "grok-4.6"
+  mode: hybrid
+  activeInterval: 30m
+  passivePollInterval: 5s
+  softTPS: 500
+  hardTPS: 1000
+  consecutiveSoft: 2
+  consecutiveErrors: 2
+  quarantineDuration: 5m
+  noAccountBackoff: 5m
+  minimumHealthyNodes: 3
+  maxOutputTokens: 384
+  failClosed: false
+  minimumGenerationWindow: 1s
+  rotationURL: ""
+  rotationToken: ""
+  rotationTimeout: 45s
+  nodeIDs: []
+  rotatableNodeIDs: []
+  requestRetry:
+    enabled: false
+    maxAttempts: 6
+    holdTimeout: 30s
+    minOutputTokens: 8
+    onExhausted: fail_closed
+    autoDisable: false
+    accountCooldown: 12h
+    idleAccountCooldown: 15m
+    minEncryptedBytes: 256
+    encryptedBytesPerReasoningToken: 4

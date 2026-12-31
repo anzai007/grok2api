@@ -207,6 +207,49 @@ func TestWebAccountBirthDateMapsOnlyAlreadySetResponse(t *testing.T) {
 	}
 }
 
+func TestSetBirthDateClassifiesUnavailableEndpoint(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{
+			name:   "service unavailable",
+			status: http.StatusServiceUnavailable,
+			body:   `{"code":14,"message":"name resolver error: produced zero addresses","details":[]}`,
+		},
+		{
+			name:   "not found",
+			status: http.StatusNotFound,
+			body:   `not found`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				writer.WriteHeader(test.status)
+				_, _ = writer.Write([]byte(test.body))
+			}))
+			t.Cleanup(server.Close)
+			cipher, err := security.NewCipher(base64.StdEncoding.EncodeToString(make([]byte, 32)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			encryptedToken, _ := cipher.Encrypt("test-sso")
+			statsig := base64.RawStdEncoding.EncodeToString(bytes.Repeat([]byte{'s'}, 70))
+			adapter := NewAdapter(Config{BaseURL: server.URL, StatsigMode: "manual", StatsigManualValue: statsig}, infraegress.NewManager(egressRepositoryStub{}, cipher), cipher, nil, nil)
+
+			err = adapter.SetBirthDate(context.Background(), account.Credential{
+				ID: 4, Provider: account.ProviderWeb, AuthType: account.AuthTypeSSO, EncryptedAccessToken: encryptedToken,
+			}, time.Date(2000, 1, 2, 0, 0, 0, 0, time.UTC))
+			if !errors.Is(err, provider.ErrBirthDateEndpointUnavailable) {
+				t.Fatalf("err = %v, want ErrBirthDateEndpointUnavailable", err)
+			}
+		})
+	}
+}
+
 func TestWebAccountSettingsRejectsBodyTrailerFailure(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {

@@ -506,6 +506,21 @@ func TestStatsigManualValueIsWriteOnlyAndClearedByURLMode(t *testing.T) {
 	if repository.value.ProviderWeb.StatsigManualValue != "" {
 		t.Fatal("URL mode retained the manual x-statsig-id")
 	}
+
+	disabledMode := service.Get().Config
+	disabledMode.ProviderWeb.StatsigMode = config.StatsigModeManual
+	disabledMode.ProviderWeb.StatsigManualValue = manual
+	if _, err := service.Update(context.Background(), service.Get().Revision, disabledMode); err != nil {
+		t.Fatal(err)
+	}
+	disabledMode = service.Get().Config
+	disabledMode.ProviderWeb.StatsigMode = config.StatsigModeDisabled
+	if _, err := service.Update(context.Background(), service.Get().Revision, disabledMode); err != nil {
+		t.Fatal(err)
+	}
+	if repository.value.ProviderWeb.StatsigManualValue != "" {
+		t.Fatal("disabled mode retained the manual x-statsig-id")
+	}
 }
 
 func TestLoadPersistedRejectsIncompleteStatsigPayload(t *testing.T) {

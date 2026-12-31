@@ -611,6 +611,14 @@ func TestValidateStatsigModes(t *testing.T) {
 	base.Secrets.JWTSecret = "12345678901234567890123456789012"
 	base.Secrets.CredentialEncryptionKey = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
+	disabled := base
+	disabled.Provider.Web.StatsigMode = StatsigModeDisabled
+	disabled.Provider.Web.StatsigManualValue = ""
+	disabled.Provider.Web.StatsigSignerURL = ""
+	if err := disabled.Validate(); err != nil {
+		t.Fatalf("valid disabled Statsig rejected: %v", err)
+	}
+
 	manual := base
 	manual.Provider.Web.StatsigMode = StatsigModeManual
 	manual.Provider.Web.StatsigManualValue = base64.RawStdEncoding.EncodeToString(make([]byte, 70))

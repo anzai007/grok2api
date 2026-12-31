@@ -1,0 +1,65 @@
+name: grok2api-prod
+
+services:
+  grok2api:
+    container_name: grok2api-prod
+    image: "${GROK2API_IMAGE:-grok2api:prod}"
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    # 仅绑定本机回环地址，通过宿主机 Caddy 对外暴露 HTTPS，避免管理端裸露到公网。
+    ports:
+      - "127.0.0.1:${GROK2API_PORT:-8000}:8000"
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      GROK2API_QUALITY_GUARD_DIR: /var/lib/grok2api-quality-guard
+    volumes:
+      - "./config.yaml:/run/grok2api/config.yaml:ro"
+      - grok2api-data:/app/data
+      - quality_guard_state:/var/lib/grok2api-quality-guard
+    mem_limit: 1g
+    cpus: "1.5"
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - grok2api_net
+
+  # 可选：按需启动 FlareSolverr 自动维护 Cloudflare Clearance。
+  # 启动命令：docker compose -f docker-compose.prod.yml --profile flaresolverr up -d
+  flaresolverr:
+    container_name: grok2api-flaresolverr
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    profiles: ["flaresolverr"]
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      LOG_LEVEL: info
+    mem_limit: 1g
+    cpus: "1.0"
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - grok2api_net
+
+volumes:
+  grok2api-data:
+  quality_guard_state:
+
+networks:
+  grok2api_net:
+    driver: bridge

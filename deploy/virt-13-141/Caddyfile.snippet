@@ -1,0 +1,51 @@
+# 追加到 virt-13-141 的 /etc/caddy/Caddyfile（与现有 *.vidora.top 保持一致）
+# 修改后执行：caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy
+
+# 公网 API 域名：严格隔离，仅放行推理接口 /v1/* 与存活探针 /healthz；
+# 管理后台前端与 /api/admin/* 统一返回 404，避免暴露到公网。
+grok-api.vidora.top {
+    encode gzip zstd
+
+    # 推理接口：禁用缓冲以保障 SSE 流式输出
+    handle /v1/* {
+        reverse_proxy 127.0.0.1:8000 {
+            flush_interval -1
+            header_up X-Real-IP {remote_host}
+            header_up X-Forwarded-Proto {scheme}
+        }
+    }
+
+    # 健康检查
+    handle /healthz {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    # 其余路径（包括管理后台 / 与 /api/admin/*）禁止从公网 API 域名访问
+    handle {
+        respond "Not Found" 404
+    }
+}
+
+# 管理后台访问方式（推荐）：不暴露公网，本地使用 SSH 隧道访问：
+#   ssh -L 18000:127.0.0.1:8000 virt-13-141
+#   然后浏览器打开 http://127.0.0.1:18000
+#
+# 如确需通过独立 HTTPS 域名访问管理后台，取消以下注释并启用认证/白名单，
+# 同时将 config.yaml 中的 auth.secureCookies 改为 true：
+# grok-admin.vidora.top {
+#     encode gzip zstd
+#
+#     # 方式 1：Basic Auth（使用 `caddy hash-password` 生成哈希）
+#     # basic_auth {
+#     #     admin $2a$14$REPLACE_WITH_BCRYPT_HASH
+#     # }
+#
+#     # 方式 2：IP 白名单
+#     # @denied not remote_ip 1.2.3.4/32
+#     # respond @denied "Forbidden" 403
+#
+#     reverse_proxy 127.0.0.1:8000 {
+#         header_up X-Real-IP {remote_host}
+#         header_up X-Forwarded-Proto {scheme}
+#     }
+# }

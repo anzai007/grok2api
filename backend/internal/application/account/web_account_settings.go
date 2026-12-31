@@ -101,7 +101,12 @@ func (s *Service) runWebAccountScript(ctx context.Context, id uint64, options We
 	}
 	if options.SetBirthDate {
 		if err := s.setRandomWebBirthDate(ctx, credential, adapter); err != nil {
-			return err
+			if !options.EnableNSFW || !errors.Is(err, provider.ErrBirthDateEndpointUnavailable) {
+				return err
+			}
+			if s.logger != nil {
+				s.logger.Warn("web_birth_date_endpoint_unavailable_skipping", "account_id", credential.ID, "error", err)
+			}
 		}
 	}
 	if options.EnableNSFW {

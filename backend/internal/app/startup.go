@@ -10,6 +10,7 @@ import (
 	accountapp "github.com/chenyme/grok2api/backend/internal/application/account"
 	auditapp "github.com/chenyme/grok2api/backend/internal/application/audit"
 	accountdomain "github.com/chenyme/grok2api/backend/internal/domain/account"
+	"github.com/chenyme/grok2api/backend/internal/infra/config"
 	"github.com/chenyme/grok2api/backend/internal/infra/provider"
 	"github.com/chenyme/grok2api/backend/internal/repository"
 	httpserver "github.com/chenyme/grok2api/backend/internal/transport/http"
@@ -229,7 +230,7 @@ func readinessSnapshot(
 		}
 		snapshot.Components[name] = httpserver.ReadinessComponent{State: "unavailable", Detail: detail}
 	}
-	if required[accountdomain.ProviderWeb] && usable[accountdomain.ProviderWeb] && statsig.State != "warm" {
+	if required[accountdomain.ProviderWeb] && usable[accountdomain.ProviderWeb] && statsig.State != "warm" && statsig.State != "disabled" {
 		component := snapshot.Components[string(accountdomain.ProviderWeb)]
 		if statsig.State == "warming" || statsig.State == "cold" {
 			component.State = "warming"
@@ -356,6 +357,11 @@ func (a *Application) runStatsigWarmup(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-timer.C:
+		}
+		if a.web.StatsigMode() == config.StatsigModeDisabled {
+			a.startup.setStatsig("disabled", "Statsig 签名已关闭", 0)
+			resetTimer(timer, statsigWarmupInterval)
+			continue
 		}
 		a.startup.setStatsig("warming", "正在预热共享签名", 0)
 		values, err := a.accountRepo.ListEnabled(ctx, accountdomain.ProviderWeb)

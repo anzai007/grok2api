@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chenyme/grok2api/backend/internal/domain/account"
 	infraegress "github.com/chenyme/grok2api/backend/internal/infra/egress"
 )
 
@@ -424,6 +425,25 @@ func TestApplySignedStatsigNeverLeavesRandomFallback(t *testing.T) {
 	adapter.applySignedStatsig(context.Background(), request, "token", nil)
 	if value := request.Header.Get("x-statsig-id"); value != "" {
 		t.Fatalf("x-statsig-id = %q", value)
+	}
+}
+
+func TestDisabledStatsigSkipsHeaderWarmupAndInvalidation(t *testing.T) {
+	adapter := &Adapter{cfg: Config{BaseURL: "https://grok.com", StatsigMode: "disabled"}, statsig: newStatsigSigner()}
+	request, err := http.NewRequest(http.MethodPost, "https://grok.com/rest/test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("x-statsig-id", "stale-value")
+	adapter.applySignedStatsig(context.Background(), request, "token", nil)
+	if value := request.Header.Get("x-statsig-id"); value != "" {
+		t.Fatalf("x-statsig-id = %q, want empty", value)
+	}
+	if warmed, err := adapter.WarmStatsig(context.Background(), account.Credential{}); err != nil || warmed != 0 {
+		t.Fatalf("WarmStatsig warmed=%d err=%v, want 0, nil", warmed, err)
+	}
+	if adapter.invalidateSignedStatsig(http.MethodPost, "https://grok.com/rest/test") {
+		t.Fatal("disabled Statsig must not be invalidated")
 	}
 }
 

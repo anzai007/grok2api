@@ -969,11 +969,16 @@ function VideoPanel({ apiKey, model, modelOptions, onModelChange }: CreativePane
     if (activeModel && activeModel !== model) onModelChange(activeModel);
   }, [activeModel, model, onModelChange]);
 
+  const hasVoiceModel = useMemo(
+    () => modelOptions.some((item) => item.capability === "tts" || item.capability === "realtime"),
+    [modelOptions],
+  );
   const voicesQuery = useQuery({
     queryKey: ["creative-console", "video-voices", apiKey],
     queryFn: ({ signal }) => listVoices({ apiKey, model: "grok-voice-latest", signal }),
-    enabled: Boolean(apiKey && action === "generate"),
+    enabled: Boolean(apiKey && action === "generate" && hasVoiceModel),
     staleTime: 60_000,
+    retry: false,
   });
   const voices = useMemo(() => voicesQuery.data ?? [], [voicesQuery.data]);
   const hasFirstFrame = Boolean(imageURL.trim() || imageFileID);
@@ -1392,8 +1397,9 @@ function VoicePanel({ apiKey, model, modelOptions, onModelChange }: CreativePane
   const voicesQuery = useQuery({
     queryKey: ["creative-console", "voices", apiKey, activeModel],
     queryFn: ({ signal }) => listVoices({ apiKey, model: activeModel || "grok-voice-latest", signal }),
-    enabled: Boolean(apiKey) && subMode === "tts",
+    enabled: Boolean(apiKey && subMode === "tts" && activeModel),
     staleTime: 60_000,
+    retry: false,
   });
   const voices = useMemo(() => voicesQuery.data ?? [], [voicesQuery.data]);
   const activeVoiceId = voices.some((voice) => voice.voiceId === voiceId)

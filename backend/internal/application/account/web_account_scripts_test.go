@@ -104,6 +104,39 @@ func TestEnableWebNSFWContinuesWhenBirthDateIsAlreadySet(t *testing.T) {
 	}
 }
 
+func TestEnableWebNSFWContinuesWhenBirthDateEndpointUnavailable(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	service, repo, adapter := newWebAccountSettingsTestService(t)
+	credential := createWebAccountForScriptTest(t, ctx, repo, "nsfw-birth-unavailable")
+	another := createWebAccountForScriptTest(t, ctx, repo, "birth-only-unavailable")
+	adapter.failures = map[uint64]map[string]error{
+		credential.ID: {"setBirthDate": provider.ErrBirthDateEndpointUnavailable},
+		another.ID:    {"setBirthDate": provider.ErrBirthDateEndpointUnavailable},
+	}
+
+	if err := service.EnableWebNSFW(ctx, credential.ID); err != nil {
+		t.Fatal(err)
+	}
+	if calls := adapter.accountCalls(credential.ID); !reflect.DeepEqual(calls, []string{"setBirthDate", "enableNSFW"}) {
+		t.Fatalf("calls = %#v", calls)
+	}
+	stored, err := repo.Get(ctx, credential.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.WebNSFWEnabledAt == nil {
+		t.Fatal("successful NSFW was not marked when birth-date endpoint was unavailable")
+	}
+	if stored.WebBirthDateSetAt != nil {
+		t.Fatalf("unavailable birth-date step was erroneously marked at %s", stored.WebBirthDateSetAt)
+	}
+
+	if err := service.SetWebBirthDate(ctx, another.ID); !errors.Is(err, provider.ErrBirthDateEndpointUnavailable) {
+		t.Fatalf("standalone SetWebBirthDate err = %v, want ErrBirthDateEndpointUnavailable", err)
+	}
+}
+
 func TestEnableWebNSFWDoesNotMarkUpstreamFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

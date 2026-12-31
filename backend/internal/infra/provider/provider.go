@@ -27,7 +27,8 @@ var (
 	// ErrEgressBlocked marks a request skipped locally because its egress is
 	// in a Cloudflare block cool-down; no upstream call was made.
 	ErrEgressBlocked       = errors.New("egress blocked by cloudflare, waiting for cool-down")
-	ErrBirthDateAlreadySet = errors.New("upstream birth date is already set")
+	ErrBirthDateAlreadySet          = errors.New("upstream birth date is already set")
+	ErrBirthDateEndpointUnavailable = errors.New("upstream birth date endpoint is unavailable")
 )
 
 // HTTPStatusError preserves the upstream status when a streaming or asynchronous Provider cannot return a Response.
